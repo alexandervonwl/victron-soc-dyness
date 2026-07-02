@@ -1,0 +1,190 @@
+[
+  {
+    "id": "tab_dyness",
+    "type": "tab",
+    "label": "Dyness Histerezis SOC",
+    "disabled": false,
+    "info": "Control incarcare Dyness cu histerezis: opreste la 98%, reactiveaza la 90%"
+  },
+  {
+    "id": "timer_30s",
+    "type": "inject",
+    "z": "tab_dyness",
+    "name": "Timer 30s",
+    "props": [
+      { "p": "payload" }
+    ],
+    "repeat": "30",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "2",
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 130,
+    "y": 100,
+    "wires": [["read_soc"]]
+  },
+  {
+    "id": "read_soc",
+    "type": "victron-input-battery",
+    "z": "tab_dyness",
+    "service": "",
+    "path": "/Soc",
+    "serviceObj": { "service": "", "name": "Baterie Dyness" },
+    "pathObj": { "path": "/Soc", "name": "State of charge", "type": "float" },
+    "name": "Citire SOC Dyness",
+    "onlyChanges": false,
+    "x": 340,
+    "y": 100,
+    "wires": [["logica_histerezis", "debug_soc"]]
+  },
+  {
+    "id": "debug_soc",
+    "type": "debug",
+    "z": "tab_dyness",
+    "name": "SOC curent",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "payload",
+    "statusType": "auto",
+    "x": 340,
+    "y": 180,
+    "wires": []
+  },
+  {
+    "id": "logica_histerezis",
+    "type": "function",
+    "z": "tab_dyness",
+    "name": "Logica histerezis Dyness",
+    "func": "const soc = msg.payload;\nlet stare = flow.get('stare');\n\n// --- Initializare inteligenta la prima pornire / Deploy ---\n// Daca starea nu exista inca (undefined), o determinam din SOC\nif (stare === undefined) {\n    if (soc >= 98) {\n        stare = 'stopped';\n    } else if (soc <= 90) {\n        stare = 'charging';\n    } else {\n        // Intre 90-98% la pornire: presupunem charging\n        // (va opri singur cand ajunge la 98%)\n        stare = 'charging';\n    }\n    flow.set('stare', stare);\n    node.warn('Initializare stare din SOC ' + soc + '%: ' + stare);\n}\n\nnode.status({ text: 'SOC: ' + soc + '% | stare: ' + stare });\n\n// --- Logica principala de histerezis ---\nif (stare === 'charging') {\n    if (soc >= 98) {\n        flow.set('stare', 'stopped');\n        node.warn('SOC >= 98% -> OPRIRE incarcare Dyness');\n        msg.payload = 0;\n        return [msg, null];\n    }\n    // sub 98% - lasa sa incarce, nu trimite nimic\n    return [null, null];\n}\n\nif (stare === 'stopped') {\n    if (soc <= 90) {\n        flow.set('stare', 'charging');\n        node.warn('SOC <= 90% -> REACTIVARE incarcare Dyness');\n        msg.payload = -1;\n        return [null, msg];\n    }\n    // intre 90-98% - lasa oprit, nu trimite nimic\n    return [null, null];\n}\n\nreturn [null, null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 590,
+    "y": 100,
+    "wires": [
+      ["victron_out_stop", "debug_stop"],
+      ["victron_out_start", "debug_start"]
+    ]
+  },
+  {
+    "id": "victron_out_stop",
+    "type": "victron-output-battery",
+    "z": "tab_dyness",
+    "service": "",
+    "path": "/Settings/SystemSetup/MaxChargeCurrent",
+    "serviceObj": { "service": "", "name": "com.victronenergy.settings" },
+    "pathObj": { "path": "/Settings/SystemSetup/MaxChargeCurrent", "name": "DVCC max charge current (A)", "type": "float" },
+    "name": "Victron: curent = 0A",
+    "onlyChanges": false,
+    "x": 870,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "debug_stop",
+    "type": "debug",
+    "z": "tab_dyness",
+    "name": "INCARCARE OPRITA (0A)",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 880,
+    "y": 130,
+    "wires": []
+  },
+  {
+    "id": "victron_out_start",
+    "type": "victron-output-battery",
+    "z": "tab_dyness",
+    "service": "",
+    "path": "/Settings/SystemSetup/MaxChargeCurrent",
+    "serviceObj": { "service": "", "name": "com.victronenergy.settings" },
+    "pathObj": { "path": "/Settings/SystemSetup/MaxChargeCurrent", "name": "DVCC max charge current (A)", "type": "float" },
+    "name": "Victron: curent = maxim (-1)",
+    "onlyChanges": false,
+    "x": 890,
+    "y": 200,
+    "wires": []
+  },
+  {
+    "id": "debug_start",
+    "type": "debug",
+    "z": "tab_dyness",
+    "name": "INCARCARE REACTIVATA (-1)",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 890,
+    "y": 270,
+    "wires": []
+  },
+  {
+    "id": "test_inject_99",
+    "type": "inject",
+    "z": "tab_dyness",
+    "name": "TEST: SOC 99",
+    "props": [
+      { "p": "payload" }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "topic": "",
+    "payload": "99",
+    "payloadType": "num",
+    "x": 140,
+    "y": 320,
+    "wires": [["logica_histerezis"]]
+  },
+  {
+    "id": "test_inject_94",
+    "type": "inject",
+    "z": "tab_dyness",
+    "name": "TEST: SOC 94",
+    "props": [
+      { "p": "payload" }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "topic": "",
+    "payload": "94",
+    "payloadType": "num",
+    "x": 140,
+    "y": 360,
+    "wires": [["logica_histerezis"]]
+  },
+  {
+    "id": "test_inject_88",
+    "type": "inject",
+    "z": "tab_dyness",
+    "name": "TEST: SOC 88",
+    "props": [
+      { "p": "payload" }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "topic": "",
+    "payload": "88",
+    "payloadType": "num",
+    "x": 140,
+    "y": 400,
+    "wires": [["logica_histerezis"]]
+  }
+]

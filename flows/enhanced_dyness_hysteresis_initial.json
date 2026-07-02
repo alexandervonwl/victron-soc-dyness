@@ -1,0 +1,211 @@
+[
+    {
+        "id": "69df4e2c1c4692ba",
+        "type": "tab",
+        "label": "Flow Victron",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "timer_30s",
+        "type": "inject",
+        "z": "69df4e2c1c4692ba",
+        "name": "Timer 30s",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "30",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 350,
+        "y": 140,
+        "wires": [
+            [
+                "read_soc"
+            ]
+        ]
+    },
+    {
+        "id": "debug_soc",
+        "type": "debug",
+        "z": "69df4e2c1c4692ba",
+        "name": "SOC curent",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "payload",
+        "statusType": "auto",
+        "x": 530,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "logica_histerezis",
+        "type": "function",
+        "z": "69df4e2c1c4692ba",
+        "name": "Logica histerezis Dyness",
+        "func": "const soc = msg.payload;\nlet stare = flow.get('stare') || 'charging';\n\nnode.status({ text: 'SOC: ' + soc + '% | stare: ' + stare });\n\nif (stare === 'charging') {\n    if (soc >= 98) {\n        flow.set('stare', 'stopped');\n        node.warn('SOC >= 98% — oprire incarcare Dyness');\n        msg.payload = 0;\n        return [msg, null];\n    } else {\n        return [null, null];\n    }\n}\n\nif (stare === 'stopped') {\n    if (soc <= 90) {\n        flow.set('stare', 'charging');\n        node.warn('SOC <= 90% — reactivare incarcare Dyness');\n        msg.payload = -1;\n        return [null, msg];\n    } else {\n        return [null, null];\n    }\n}\n\nreturn [null, null];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "flow.set('stare', 'charging');",
+        "finalize": "",
+        "libs": [],
+        "x": 570,
+        "y": 220,
+        "wires": [
+            [
+                "set_curent_zero"
+            ],
+            [
+                "set_curent_max"
+            ]
+        ]
+    },
+    {
+        "id": "set_curent_zero",
+        "type": "function",
+        "z": "69df4e2c1c4692ba",
+        "name": "Pregateste comanda 0A",
+        "func": "msg.payload = 0;\nreturn msg;",
+        "outputs": 1,
+        "x": 810,
+        "y": 160,
+        "wires": [
+            [
+                "debug_stop",
+                "victron_out_stop"
+            ]
+        ]
+    },
+    {
+        "id": "debug_stop",
+        "type": "debug",
+        "z": "69df4e2c1c4692ba",
+        "name": "Incarcare OPRITA",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1050,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "set_curent_max",
+        "type": "function",
+        "z": "69df4e2c1c4692ba",
+        "name": "Pregateste comanda maxim",
+        "func": "msg.payload = -1;\nreturn msg;",
+        "outputs": 1,
+        "x": 800,
+        "y": 300,
+        "wires": [
+            [
+                "debug_start",
+                "victron_out_start"
+            ]
+        ]
+    },
+    {
+        "id": "debug_start",
+        "type": "debug",
+        "z": "69df4e2c1c4692ba",
+        "name": "Incarcare REACTIVATA",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1050,
+        "y": 400,
+        "wires": []
+    },
+    {
+        "id": "victron_out_start",
+        "type": "victron-output-inverter",
+        "z": "69df4e2c1c4692ba",
+        "service": "com.victronenergy.settings",
+        "path": "/Settings/SystemSetup/MaxChargeCurrent",
+        "serviceObj": {
+            "name": "com.victronenergy.settings"
+        },
+        "pathObj": {
+            "name": "DVCC max charge current",
+            "type": "float",
+            "units": "A"
+        },
+        "name": "Victron: curent = maxim (DVCC)",
+        "x": 1090,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "victron_out_stop",
+        "type": "victron-output-inverter",
+        "z": "69df4e2c1c4692ba",
+        "service": "com.victronenergy.settings",
+        "path": "/Settings/SystemSetup/MaxChargeCurrent",
+        "serviceObj": {
+            "name": "com.victronenergy.settings"
+        },
+        "pathObj": {
+            "name": "DVCC max charge current",
+            "type": "float",
+            "units": "A"
+        },
+        "name": "Victron: curent = 0A (DVCC)",
+        "x": 1080,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "read_soc",
+        "type": "victron-input-battery",
+        "z": "69df4e2c1c4692ba",
+        "service": "com.victronenergy.battery.socketcan0",
+        "path": "/Soc",
+        "serviceObj": {
+            "name": "Dyness Battery"
+        },
+        "pathObj": {
+            "name": "State of charge (%)",
+            "type": "float",
+            "units": "%"
+        },
+        "name": "Citire SOC Dyness",
+        "x": 330,
+        "y": 220,
+        "wires": [
+            [
+                "debug_soc",
+                "logica_histerezis"
+            ]
+        ]
+    },
+    {
+        "id": "b00882bbd6a781df",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@victronenergy/node-red-contrib-victron": "1.7.12"
+        }
+    }
+]
